@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Employee Attrition Prediction — Live ML Predictor &amp; HR Analytics</title>
+<meta name="description" content="Interactive Machine Learning web app running the exact Gradient Boosting Classifier from app.py on the 1,470-row IBM HR Analytics Employee Attrition dataset." />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b101b;
+    --surface: #121928;
+    --surface2: #192338;
+    --border: #273552;
+    --text: #e7eef8;
+    --muted: #8da0bd;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --coral: #fb7185;
+    --sky: #38bdf8;
+    --indigo: #818cf8;
+    --radius: 12px;
+    --font: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --mono: 'Cascadia Code', ui-monospace, SFMono-Regular, monospace;
+  }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6; }
+  a { color: inherit; text-decoration: none; }
+  button { font-family: inherit; cursor: pointer; }
+  .container { width: min(1220px, calc(100% - 40px)); margin-inline: auto; }
+
+  header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(11, 16, 27, .9); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner { height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .brand-icon {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--indigo), var(--emerald));
+    display: grid; place-items: center; font-size: 17px;
+  }
+  .nav-links { display: flex; gap: 22px; font-size: .86rem; color: var(--muted); }
+  .nav-links a:hover { color: var(--sky); }
+  .nav-actions { display: flex; gap: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+    border-radius: 8px; border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text); font-size: .84rem; font-weight: 600; transition: .15s;
+  }
+  .btn:hover { border-color: var(--sky); color: var(--sky); }
+  .btn-primary { background: var(--emerald); border-color: var(--emerald); color: #052016; }
+  .btn-primary:hover { background: #34d399; border-color: #34d399; color: #052016; }
+
+  .hero {
+    padding: 46px 0 38px; border-bottom: 1px solid var(--border);
+    background: radial-gradient(ellipse 55% 60% at 85% 20%, rgba(16,185,129,.12), transparent 70%),
+                radial-gradient(ellipse 45% 55% at 10% 80%, rgba(129,140,248,.1), transparent 70%);
+  }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: .74rem; color: var(--emerald);
+    background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.3);
+    padding: 4px 11px; border-radius: 99px; margin-bottom: 14px;
+  }
+  h1 { font-size: clamp(1.9rem, 3.8vw, 2.9rem); line-height: 1.12; letter-spacing: -.03em; margin-bottom: 12px; }
+  h1 span { color: var(--emerald); }
+  .hero-lead { color: var(--muted); max-width: 680px; margin-bottom: 24px; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+  }
+  .kpi-val { font-family: var(--mono); font-size: 1.5rem; font-weight: 700; }
+  .kpi-lbl { font-size: .76rem; color: var(--muted); margin-top: 2px; }
+
+  section { padding: 48px 0; border-bottom: 1px solid var(--border); }
+  .sec-tag { font-family: var(--mono); font-size: .74rem; color: var(--sky); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 5px; }
+  h2 { font-size: clamp(1.45rem, 2.5vw, 2rem); letter-spacing: -.025em; margin-bottom: 6px; }
+  .sec-sub { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+
+  /* Predictor Layout */
+  .pred-layout { display: grid; grid-template-columns: 1.2fr .8fr; gap: 22px; align-items: start; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+  .panel-title { font-size: 1rem; font-weight: 700; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .preset-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+  .chip {
+    padding: 5px 11px; border-radius: 99px; font-size: .76rem; font-weight: 600;
+    border: 1px solid var(--border); background: var(--surface2); color: var(--muted); transition: .15s;
+  }
+  .chip:hover, .chip.active { border-color: var(--sky); color: var(--sky); background: rgba(56,189,248,.1); }
+  .chip.risk-yes { border-color: rgba(251,113,133,.4); color: #fda4af; }
+  .chip.risk-no { border-color: rgba(16,185,129,.4); color: #6ee7b7; }
+
+  .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .field label { display: flex; justify-content: space-between; font-size: .76rem; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
+  .field label span { font-family: var(--mono); color: var(--sky); }
+  .field input[type=number], .field select {
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface2); color: var(--text);
+    font-size: .84rem; outline: none;
+  }
+  .field input[type=number]:focus, .field select:focus { border-color: var(--emerald); }
+  .field input[type=range] { width: 100%; accent-color: var(--emerald); margin-top: 4px; }
+
+  details.advanced {
+    margin-top: 18px; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: rgba(255,255,255,.015);
+  }
+  details.advanced summary { cursor: pointer; font-size: .84rem; font-weight: 600; color: var(--sky); }
+  details.advanced[open] summary { margin-bottom: 14px; }
+
+  /* Result Gauge Card */
+  .result-sticky { position: sticky; top: 80px; }
+  .gauge-wrap { text-align: center; padding: 10px 0 16px; }
+  .risk-badge {
+    display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px;
+    border-radius: 99px; font-weight: 700; font-size: .84rem; margin-top: 6px;
+  }
+  .risk-low { background: rgba(16,185,129,.15); color: var(--emerald); border: 1px solid rgba(16,185,129,.4); }
+  .risk-med { background: rgba(245,158,11,.15); color: var(--amber); border: 1px solid rgba(245,158,11,.4); }
+  .risk-high { background: rgba(251,113,133,.15); color: var(--coral); border: 1px solid rgba(251,113,133,.4); }
+  .driver-list { margin-top: 16px; display: grid; gap: 8px; }
+  .driver-item {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    font-size: .81rem; display: flex; justify-content: space-between; gap: 10px; align-items: center;
+  }
+  .driver-item strong { display: block; font-size: .82rem; }
+  .driver-item small { color: var(--muted); }
+  .driver-tag { font-family: var(--mono); font-size: .72rem; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
+  .tag-warn { background: rgba(251,113,133,.15); color: var(--coral); }
+  .tag-ok { background: rgba(16,185,129,.15); color: var(--emerald); }
+
+  /* EDA & Benchmarks */
+  .split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tab {
+    padding: 6px 12px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--muted); font-size: .79rem; font-weight: 600;
+  }
+  .tab.active { background: var(--sky); border-color: var(--sky); color: #08131d; }
+  .bar-row { margin-bottom: 12px; }
+  .bar-head { display: flex; justify-content: space-between; font-size: .82rem; margin-bottom: 4px; }
+  .bar-head span { font-family: var(--mono); color: var(--muted); font-size: .76rem; }
+  .bar-bg { height: 9px; background: var(--surface2); border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; border-radius: 99px; transition: width .35s ease; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+  th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { font-family: var(--mono); font-size: .72rem; text-transform: uppercase; color: var(--muted); }
+  td.mono { font-family: var(--mono); }
+
+  .charts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 22px; }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+    cursor: zoom-in; transition: transform .18s, border-color .18s;
+  }
+  .chart-card:hover { transform: translateY(-3px); border-color: var(--sky); }
+  .chart-card img { width: 100%; height: 190px; object-fit: contain; background: #fff; display: block; }
+  .chart-card .meta { padding: 11px 14px; }
+  .chart-card .meta strong { display: block; font-size: .86rem; }
+  .chart-card .meta small { color: var(--muted); font-size: .76rem; }
+
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(5,8,14,.9); z-index: 200;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .lightbox.hidden { display: none; }
+  .lightbox-inner {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    max-width: 920px; width: 100%; overflow: hidden;
+  }
+  .lightbox-head { padding: 12px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .lightbox-body { background: #fff; padding: 16px; text-align: center; }
+  .lightbox-body img { max-width: 100%; max-height: 74vh; object-fit: contain; }
+
+  footer { padding: 28px 0; color: var(--muted); font-size: .84rem; }
+  .footer-inner { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  @media (max-width: 980px) {
+    .pred-layout, .split-2, .charts-grid { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: repeat(2, 1fr); }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .nav-links { display: none; }
+  }
+  @media (max-width: 560px) {
+    .form-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container nav-inner">
+    <a class="brand" href="#">
+      <div class="brand-icon">👔</div>
+      <span>Employee Attrition ML</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#predictor">Live Predictor</a>
+      <a href="#eda">Dataset EDA (1,470)</a>
+      <a href="#models">Model Benchmarks</a>
+      <a href="#charts">Notebook Charts</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn" href="https://hareramkumarsharma2005-glitch.github.io/hareram-portfolio/" target="_blank" rel="noopener">Portfolio ↗</a>
+      <a class="btn btn-primary" href="https://github.com/hareramkumarsharma2005-glitch/Employee-Attrition-Prediction" target="_blank" rel="noopener">GitHub Repo ↗</a>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="container">
+    <div class="eyebrow">● LIVE CLIENT-SIDE SCIKIT-LEARN GRADIENT BOOSTING (100 TREES · EXACT app.py PARITY)</div>
+    <h1>Employee Attrition <span>Prediction</span> &amp; HR Analytics</h1>
+    <p class="hero-lead">
+      Predict employee turnover probability directly in the browser using the exact <code>GradientBoostingClassifier</code> and <code>StandardScaler</code> pipeline from <code>app.py</code> trained on the 1,470-record IBM HR Analytics dataset — alongside interactive EDA and model evaluation benchmarks.
+    </p>
+    <div class="kpi-row">
+      <div class="kpi">
+        <div class="kpi-val" style="color:var(--sky)">1,470</div>
+        <div class="kpi-lbl">IBM HR Employee Records (35 cols)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val" style="color:var(--coral)">16.12%</div>
+        <div class="kpi-lbl">Overall Attrition (237 Left / 1,233 Stayed)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val" style="color:var(--emerald)">85.03%</div>
+        <div class="kpi-lbl">Gradient Boosting Test Accuracy</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val" style="color:var(--amber)">0.804</div>
+        <div class="kpi-lbl">Top ROC-AUC (Logistic Regression)</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="predictor">
+  <div class="container">
+    <div class="sec-tag">01 / Live Inference Engine</div>
+    <h2>Interactive Attrition Risk Predictor</h2>
+    <p class="sec-sub">Adjust employee attributes or load real records from <code>WA_Fn-UseC_-HR-Employee-Attrition.csv</code> to compute live probability across 100 decision trees.</p>
+
+    <div class="pred-layout">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Employee Profile Inputs</span>
+          <button class="btn" onclick="resetDefaults()">↺ Reset Default</button>
+        </div>
+
+        <div style="font-size:.76rem;color:var(--muted);margin-bottom:6px">Load a preset or real IBM dataset employee:</div>
+        <div class="preset-bar" id="presetBar"></div>
+
+        <div class="form-grid" id="primaryFields"></div>
+
+        <details class="advanced">
+          <summary>Advanced HR &amp; Compensation Parameters (all remaining app.py inputs)</summary>
+          <div class="form-grid" id="secondaryFields"></div>
+        </details>
+
+        <div style="margin-top:18px;display:flex;gap:10px;align-items:center">
+          <button class="btn btn-primary" style="flex:1;justify-content:center;padding:11px" onclick="runPrediction()">🔮 Predict Employee Attrition</button>
+        </div>
+      </div>
+
+      <div class="panel result-sticky">
+        <div class="panel-title">
+          <span>Prediction Result</span>
+          <span style="font-family:var(--mono);font-size:.72rem;color:var(--muted)" id="modelStatusTag">100 estimators ready</span>
+        </div>
+
+        <div class="gauge-wrap">
+          <svg viewBox="0 0 240 135" style="width:230px;max-width:100%">
+            <path d="M 24 115 A 96 96 0 0 1 216 115" fill="none" stroke="#192338" stroke-width="18" stroke-linecap="round"/>
+            <path id="gaugeArc" d="M 24 115 A 96 96 0 0 1 216 115" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="round" stroke-dasharray="301.6" stroke-dashoffset="301.6" style="transition:stroke-dashoffset .45s ease, stroke .3s ease"/>
+            <text id="gaugePct" x="120" y="96" text-anchor="middle" fill="#e7eef8" font-size="30" font-weight="800" font-family="monospace">--%</text>
+            <text x="120" y="118" text-anchor="middle" fill="#8da0bd" font-size="11">Attrition Probability</text>
+          </svg>
+          <div>
+            <span id="riskBadge" class="risk-badge risk-low">● Low Risk</span>
+          </div>
+          <p id="riskExplain" style="font-size:.81rem;color:var(--muted);margin-top:10px"></p>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:14px">
+          <div style="font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px">Key Risk &amp; Retention Signals</div>
+          <div class="driver-list" id="driverList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="eda">
+  <div class="container">
+    <div class="sec-tag">02 / Exploratory Data Analysis</div>
+    <h2>Attrition Patterns Across 1,470 Employees</h2>
+    <p class="sec-sub">Exact subgroup attrition rates computed from the dataset — click any dimension below.</p>
+
+    <div class="split-2">
+      <div class="panel">
+        <div class="tabs" id="edaTabs"></div>
+        <div id="edaBars"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Dataset Key Findings</span></div>
+        <div style="display:grid;gap:12px">
+          <div class="driver-item">
+            <div><strong>Monthly Income Gap</strong><small>Median monthly income: $3,202 (left) vs $5,204 (stayed)</small></div>
+            <span class="driver-tag tag-warn">Top #1 Feature</span>
+          </div>
+          <div class="driver-item">
+            <div><strong>Overtime Multiplier (3×)</strong><small>OverTime=Yes leaves at 30.53% vs 10.44% for No</small></div>
+            <span class="driver-tag tag-warn">30.53% Rate</span>
+          </div>
+          <div class="driver-item">
+            <div><strong>Highest-Risk Role: Sales Representative</strong><small>33 of 83 Sales Reps left (39.76%) vs 2.50% Research Directors</small></div>
+            <span class="driver-tag tag-warn">39.76% Rate</span>
+          </div>
+          <div class="driver-item">
+            <div><strong>Work-Life Balance Rating 1</strong><small>Lowest WLB rating shows 31.25% attrition vs 14.22% at WLB 3</small></div>
+            <span class="driver-tag tag-warn">31.25% Rate</span>
+          </div>
+          <div class="driver-item">
+            <div><strong>Early-Tenure Vulnerability</strong><small>Avg tenure: 5.1 yrs (left) vs 7.4 yrs (stayed)</small></div>
+            <span class="driver-tag tag-ok">Retention Target</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="models">
+  <div class="container">
+    <div class="sec-tag">03 / Model Evaluation &amp; Explainability</div>
+    <h2>Model Comparison &amp; Top Feature Importances</h2>
+    <p class="sec-sub">Stratified 80/20 split (1,176 train / 294 test) from <code>analysis.ipynb</code>.</p>
+
+    <div class="split-2">
+      <div class="panel">
+        <div class="panel-title"><span>Classifier Benchmark (Test n = 294)</span></div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th></tr>
+            </thead>
+            <tbody id="benchBody"></tbody>
+          </table>
+        </div>
+        <p style="font-size:.79rem;color:var(--muted);margin-top:14px">
+          Note: While <strong>Gradient Boosting</strong> achieves the highest overall accuracy (85.03%) and powers <code>app.py</code>, <strong>Logistic Regression</strong> captures 66.0% recall and 0.804 ROC-AUC — useful when screening broadly is prioritized over precision.
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Top 10 Gradient Boosting Feature Importances</span></div>
+        <div id="fiBars"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="charts">
+  <div class="container">
+    <div class="sec-tag">04 / Notebook Visualizations</div>
+    <h2>Original EDA &amp; Evaluation Figures</h2>
+    <p class="sec-sub">Click any figure generated in <code>charts/</code> to inspect full size.</p>
+    <div class="charts-grid" id="chartsGrid"></div>
+  </div>
+</section>
+
+<footer>
+  <div class="container footer-inner">
+    <span>Built by <strong>Hareram Kumar</strong> · B.E. Electrical Engineering, Jadavpur University</span>
+    <div style="display:flex;gap:14px">
+      <a href="https://github.com/hareramkumarsharma2005-glitch/Employee-Attrition-Prediction" target="_blank" rel="noopener">GitHub Repo ↗</a>
+      <a href="https://hareramkumarsharma2005-glitch.github.io/hareram-portfolio/" target="_blank" rel="noopener">Portfolio ↗</a>
+      <a href="https://hareramkumarsharma2005-glitch.github.io/hareram/" target="_blank" rel="noopener">All Live Apps ↗</a>
+    </div>
+  </div>
+</footer>
+
+<div class="lightbox hidden" id="lightbox" onclick="if(event.target===this)closeLightbox()">
+  <div class="lightbox-inner">
+    <div class="lightbox-head">
+      <strong id="lbTitle">Chart</strong>
+      <button class="btn" onclick="closeLightbox()">✕ Close</button>
+    </div>
+    <div class="lightbox-body"><img id="lbImg" src="" alt="" /></div>
+  </div>
+</div>
+
+<script src="model_data.js"></script>
+<script>
+const D = window.ATTRITION_DATA;
+
+const DEFAULTS = {
+  Age: 30, BusinessTravel: 'Travel_Rarely', DailyRate: 800, Department: 'Research & Development',
+  DistanceFromHome: 5, Education: 3, EducationField: 'Life Sciences', EnvironmentSatisfaction: 3,
+  Gender: 'Male', HourlyRate: 65, JobInvolvement: 3, JobLevel: 2, JobRole: 'Research Scientist',
+  JobSatisfaction: 3, MaritalStatus: 'Married', MonthlyIncome: 5000, MonthlyRate: 15000,
+  NumCompaniesWorked: 2, OverTime: 'No', PercentSalaryHike: 15, PerformanceRating: 3,
+  RelationshipSatisfaction: 3, StockOptionLevel: 1, TotalWorkingYears: 8, TrainingTimesLastYear: 3,
+  WorkLifeBalance: 3, YearsAtCompany: 5, YearsInCurrentRole: 3, YearsSinceLastPromotion: 1,
+  YearsWithCurrManager: 3
+};
+
+const PRIMARY_SCHEMA = [
+  { key: 'Age', label: 'Age', type: 'range', min: 18, max: 60 },
+  { key: 'Department', label: 'Department', type: 'select' },
+  { key: 'JobRole', label: 'Job Role', type: 'select' },
+  { key: 'MonthlyIncome', label: 'Monthly Income ($)', type: 'number', min: 1000, max: 20000, step: 100 },
+  { key: 'OverTime', label: 'OverTime', type: 'select' },
+  { key: 'WorkLifeBalance', label: 'Work-Life Balance (1–4)', type: 'range', min: 1, max: 4 },
+  { key: 'JobSatisfaction', label: 'Job Satisfaction (1–4)', type: 'range', min: 1, max: 4 },
+  { key: 'EnvironmentSatisfaction', label: 'Env Satisfaction (1–4)', type: 'range', min: 1, max: 4 },
+  { key: 'StockOptionLevel', label: 'Stock Option Level (0–3)', type: 'range', min: 0, max: 3 },
+  { key: 'DistanceFromHome', label: 'Distance From Home', type: 'range', min: 1, max: 29 },
+  { key: 'TotalWorkingYears', label: 'Total Working Years', type: 'range', min: 0, max: 40 },
+  { key: 'YearsAtCompany', label: 'Years At Company', type: 'range', min: 0, max: 40 },
+  { key: 'YearsWithCurrManager', label: 'Years With Manager', type: 'range', min: 0, max: 17 },
+  { key: 'NumCompaniesWorked', label: 'Companies Worked', type: 'range', min: 0, max: 9 },
+  { key: 'BusinessTravel', label: 'Business Travel', type: 'select' },
+  { key: 'MaritalStatus', label: 'Marital Status', type: 'select' },
+];
+
+const SECONDARY_SCHEMA = [
+  { key: 'DailyRate', label: 'Daily Rate', type: 'number', min: 100, max: 1500 },
+  { key: 'HourlyRate', label: 'Hourly Rate', type: 'number', min: 30, max: 100 },
+  { key: 'MonthlyRate', label: 'Monthly Rate', type: 'number', min: 2000, max: 27000 },
+  { key: 'Education', label: 'Education (1–5)', type: 'range', min: 1, max: 5 },
+  { key: 'EducationField', label: 'Education Field', type: 'select' },
+  { key: 'Gender', label: 'Gender', type: 'select' },
+  { key: 'JobInvolvement', label: 'Job Involvement (1–4)', type: 'range', min: 1, max: 4 },
+  { key: 'JobLevel', label: 'Job Level (1–5)', type: 'range', min: 1, max: 5 },
+  { key: 'PercentSalaryHike', label: 'Salary Hike %', type: 'range', min: 11, max: 25 },
+  { key: 'PerformanceRating', label: 'Performance Rating', type: 'range', min: 3, max: 4 },
+  { key: 'RelationshipSatisfaction', label: 'Relationship Sat (1–4)', type: 'range', min: 1, max: 4 },
+  { key: 'TrainingTimesLastYear', label: 'Trainings Last Yr', type: 'range', min: 0, max: 6 },
+  { key: 'YearsInCurrentRole', label: 'Years In Role', type: 'range', min: 0, max: 18 },
+  { key: 'YearsSinceLastPromotion', label: 'Years Since Promo', type: 'range', min: 0, max: 15 },
+];
+
+let formState = { ...DEFAULTS };
+
+function renderFields(schema, containerId) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = schema.map(f => {
+    const val = formState[f.key];
+    if (f.type === 'select') {
+      const opts = D.cat_options[f.key].map(o => `<option value="${o}" ${o===val?'selected':''}>${o}</option>`).join('');
+      return `<div class="field"><label>${f.label}</label><select id="inp-${f.key}" onchange="onFieldChange('${f.key}', this.value)">${opts}</select></div>`;
+    }
+    if (f.type === 'range') {
+      return `<div class="field"><label>${f.label} <span id="val-${f.key}">${val}</span></label><input id="inp-${f.key}" type="range" min="${f.min}" max="${f.max}" value="${val}" oninput="onFieldChange('${f.key}', Number(this.value))" /></div>`;
+    }
+    return `<div class="field"><label>${f.label}</label><input id="inp-${f.key}" type="number" min="${f.min}" max="${f.max}" step="${f.step||1}" value="${val}" oninput="onFieldChange('${f.key}', Number(this.value)||0)" /></div>`;
+  }).join('');
+}
+
+function onFieldChange(key, val) {
+  formState[key] = val;
+  const span = document.getElementById(`val-${key}`);
+  if (span) span.textContent = val;
+  runPrediction();
+}
+
+function syncAllInputs() {
+  [...PRIMARY_SCHEMA, ...SECONDARY_SCHEMA].forEach(f => {
+    const inp = document.getElementById(`inp-${f.key}`);
+    if (inp) inp.value = formState[f.key];
+    const span = document.getElementById(`val-${f.key}`);
+    if (span) span.textContent = formState[f.key];
+  });
+}
+
+function resetDefaults() {
+  formState = { ...DEFAULTS };
+  syncAllInputs();
+  runPrediction();
+}
+
+function buildPresets() {
+  const bar = document.getElementById('presetBar');
+  const html = D.samples.map((s, idx) => {
+    const cls = s._actual === 'Yes' ? 'risk-yes' : 'risk-no';
+    const tag = s._actual === 'Yes' ? 'Left' : 'Stayed';
+    return `<button class="chip ${cls}" onclick="loadSample(${idx})">Emp #${s._empNum} · ${s.JobRole.split(' ')[0]} (${tag})</button>`;
+  }).join('');
+  bar.innerHTML = html;
+}
+
+function loadSample(idx) {
+  const s = D.samples[idx];
+  Object.keys(DEFAULTS).forEach(k => { formState[k] = s[k]; });
+  syncAllInputs();
+  runPrediction();
+}
+
+function predictGradientBoosting(inputObj) {
+  const m = D.model;
+  const map = {};
+  m.cols.forEach(c => { map[c] = 0; });
+
+  m.num_cols.forEach((nc, idx) => {
+    const rawVal = Number(inputObj[nc]) || 0;
+    map[nc] = (rawVal - m.mean[idx]) / m.scale[idx];
+  });
+
+  Object.keys(D.cat_options).forEach(cc => {
+    const dummy = `${cc}_${inputObj[cc]}`;
+    if (dummy in map) map[dummy] = 1;
+  });
+
+  const vec = m.cols.map(c => map[c]);
+  let score = m.prior;
+  for (let t = 0; t < m.trees.length; t++) {
+    const tr = m.trees[t];
+    let node = 0;
+    while (tr.l[node] !== -1) {
+      node = vec[tr.f[node]] <= tr.t[node] ? tr.l[node] : tr.r[node];
+    }
+    score += m.lr * tr.v[node];
+  }
+  return 1 / (1 + Math.exp(-score));
+}
+
+function runPrediction() {
+  const prob = predictGradientBoosting(formState);
+  const pct = (prob * 100);
+  const arcLen = 301.6;
+  const arc = document.getElementById('gaugeArc');
+  arc.style.strokeDashoffset = (arcLen * (1 - prob)).toFixed(2);
+
+  let color = '#10b981', badgeCls = 'risk-low', badgeTxt = '✅ Low Risk of Attrition';
+  let explain = 'Model predicts the employee is likely to stay. Compensation, workload, and satisfaction indicators remain balanced.';
+
+  if (prob >= 0.5) {
+    color = '#fb7185'; badgeCls = 'risk-high'; badgeTxt = '⚠️ High Risk of Employee Attrition';
+    explain = 'Exceeds the 50% classification threshold from app.py. Proactive retention intervention (compensation, workload, or role growth review) is recommended.';
+  } else if (prob >= 0.3) {
+    color = '#f59e0b'; badgeCls = 'risk-med'; badgeTxt = '⚡ Moderate Watchlist (30%–50%)';
+    explain = 'Below the 50% hard decision boundary, but elevated compared to the 16.12% baseline workforce attrition rate.';
+  }
+
+  arc.style.stroke = color;
+  document.getElementById('gaugePct').textContent = pct.toFixed(1) + '%';
+  const badge = document.getElementById('riskBadge');
+  badge.className = `risk-badge ${badgeCls}`;
+  badge.textContent = badgeTxt;
+  document.getElementById('riskExplain').textContent = explain;
+
+  // Dynamic risk drivers based on real dataset benchmarks
+  const drivers = [];
+  if (formState.OverTime === 'Yes') {
+    drivers.push({ title: 'OverTime = Yes', sub: '30.53% attrition rate in dataset (3× higher than No)', tag: 'High Impact', warn: true });
+  } else {
+    drivers.push({ title: 'OverTime = No', sub: '10.44% baseline attrition rate', tag: 'Protective', warn: false });
+  }
+  if (formState.MonthlyIncome < 3500) {
+    drivers.push({ title: `Monthly Income: $${formState.MonthlyIncome.toLocaleString()}`, sub: 'Below $3,202 median of departing employees', tag: 'Pay Risk', warn: true });
+  } else {
+    drivers.push({ title: `Monthly Income: $${formState.MonthlyIncome.toLocaleString()}`, sub: 'Above median departure salary ($3,202)', tag: 'Competitive', warn: false });
+  }
+  if (formState.JobRole === 'Sales Representative' || formState.JobRole === 'Laboratory Technician') {
+    drivers.push({ title: formState.JobRole, sub: 'Elevated role-specific turnover segment (24%–40%)', tag: 'Watch Role', warn: true });
+  }
+  if (formState.WorkLifeBalance <= 1 || formState.EnvironmentSatisfaction <= 1) {
+    drivers.push({ title: 'Low Satisfaction / Work-Life Score', sub: 'WLB=1 shows 31.25% attrition in dataset', tag: 'Engagement Alert', warn: true });
+  } else if (formState.StockOptionLevel === 0 && formState.YearsAtCompany <= 2) {
+    drivers.push({ title: 'Early Tenure + No Stock Options', sub: '0–1 yr tenure has 34.9% turnover in dataset', tag: 'Early Risk', warn: true });
+  }
+  document.getElementById('driverList').innerHTML = drivers.map(d => `
+    <div class="driver-item">
+      <div><strong>${d.title}</strong><small>${d.sub}</small></div>
+      <span class="driver-tag ${d.warn?'tag-warn':'tag-ok'}">${d.tag}</span>
+    </div>
+  `).join('');
+}
+
+const EDA_TABS = [
+  { key: 'job_role', label: 'Job Role' },
+  { key: 'department', label: 'Department' },
+  { key: 'overtime', label: 'OverTime' },
+  { key: 'income_band', label: 'Monthly Income' },
+  { key: 'tenure_band', label: 'Tenure' },
+  { key: 'work_life_balance', label: 'Work-Life (1–4)' },
+  { key: 'business_travel', label: 'Travel' },
+  { key: 'marital_status', label: 'Marital' },
+];
+
+function renderEdaTabs() {
+  document.getElementById('edaTabs').innerHTML = EDA_TABS.map((t, i) =>
+    `<button class="tab ${i===0?'active':''}" onclick="showEda('${t.key}', this)">${t.label}</button>`
+  ).join('');
+  showEda('job_role');
+}
+
+function showEda(key, el) {
+  if (el) {
+    document.querySelectorAll('#edaTabs .tab').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const rows = D.eda[key];
+  const maxRate = Math.max(...rows.map(r => r.rate), 1);
+  document.getElementById('edaBars').innerHTML = rows.map(r => {
+    const color = r.rate >= 25 ? '#fb7185' : r.rate >= 16 ? '#f59e0b' : '#10b981';
+    return `
+      <div class="bar-row">
+        <div class="bar-head">
+          <strong>${r.label}</strong>
+          <span>${r.left}/${r.total} left (<strong>${r.rate.toFixed(1)}%</strong>)</span>
+        </div>
+        <div class="bar-bg">
+          <div class="bar-fill" style="width:${(r.rate/maxRate*100).toFixed(1)}%;background:${color}"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderBenchmarks() {
+  document.getElementById('benchBody').innerHTML = D.benchmarks.map(b => `
+    <tr>
+      <td><strong>${b.model}</strong></td>
+      <td class="mono">${b.accuracy.toFixed(2)}%</td>
+      <td class="mono">${b.precision.toFixed(1)}%</td>
+      <td class="mono">${b.recall.toFixed(1)}%</td>
+      <td class="mono">${b.f1.toFixed(1)}%</td>
+      <td class="mono"><strong>${b.roc_auc.toFixed(3)}</strong></td>
+    </tr>
+  `).join('');
+
+  const top10 = D.feature_importances.slice(0, 10);
+  const maxImp = top10[0].importance;
+  document.getElementById('fiBars').innerHTML = top10.map(f => `
+    <div class="bar-row">
+      <div class="bar-head"><strong>${f.feature}</strong><span>${(f.importance*100).toFixed(2)}%</span></div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${(f.importance/maxImp*100).toFixed(1)}%;background:var(--indigo)"></div></div>
+    </div>
+  `).join('');
+}
+
+const CHARTS = [
+  { src: 'charts/chart1_department.png', title: 'Attrition by Department', sub: 'Sales 20.6% vs HR 19.0% vs R&D 13.8%' },
+  { src: 'charts/chart2_jobrole.png', title: 'Attrition by Job Role', sub: 'Sales Rep ~40% vs Research Director ~2.5%' },
+  { src: 'charts/chart3_income_boxplot.png', title: 'Monthly Income Distribution', sub: 'Departing employees cluster at lower pay bands' },
+  { src: 'charts/chart4_confusion_matrix.png', title: 'Gradient Boosting Confusion Matrix', sub: '240 TN, 10 TP, 7 FP, 37 FN on n=294 test' },
+  { src: 'charts/chart5_feature_importance.png', title: 'Top Feature Importances', sub: 'MonthlyIncome, Age, OverTime, TotalWorkingYears' },
+  { src: 'charts/chart6_roc_curve.png', title: 'Multi-Model ROC Curves', sub: 'LogReg 0.804 vs GradBoost 0.794 vs RF 0.772' },
+];
+
+function renderCharts() {
+  document.getElementById('chartsGrid').innerHTML = CHARTS.map(c => `
+    <div class="chart-card" onclick="openLightbox('${c.src}', '${c.title}')">
+      <img src="${c.src}" alt="${c.title}" loading="lazy" />
+      <div class="meta"><strong>${c.title}</strong><small>${c.sub}</small></div>
+    </div>
+  `).join('');
+}
+
+function openLightbox(src, title) {
+  document.getElementById('lbImg').src = src;
+  document.getElementById('lbTitle').textContent = title;
+  document.getElementById('lightbox').classList.remove('hidden');
+}
+function closeLightbox() { document.getElementById('lightbox').classList.add('hidden'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+renderFields(PRIMARY_SCHEMA, 'primaryFields');
+renderFields(SECONDARY_SCHEMA, 'secondaryFields');
+buildPresets();
+renderEdaTabs();
+renderBenchmarks();
+renderCharts();
+runPrediction();
+</script>
+</body>
+</html>
